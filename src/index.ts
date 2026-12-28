@@ -34,6 +34,12 @@ export interface ArabicSlugOptions {
    * @default false
    */
   preserveArabic?: boolean;
+  /**
+   * Custom string replacements applied before built-in transliteration,
+   * matched longest-key-first in a single pass. Takes precedence over
+   * both default transliteration and `preserveArabic`.
+   */
+  replacements?: Record<string, string>;
 }
 
 /** Arabic letters -> Latin transliteration (unvocalised, slug-oriented). */
@@ -283,6 +289,47 @@ function truncate(slug: string, maxLength: number, separator: string): string {
   return cut;
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function applyReplacements(
+  text: string,
+  replacements: Record<string, string>,
+): string {
+  if (!isPlainRecord(replacements)) {
+    throw new TypeError(
+      "replacements must be a plain object mapping strings to strings",
+    );
+  }
+  const entries = Object.entries(replacements);
+  const lookup = new Map<string, string>();
+  const keys: string[] = [];
+  for (const [key, value] of entries) {
+    if (key.length === 0) {
+      throw new TypeError("replacements keys must be non-empty strings");
+    }
+    if (typeof value !== "string") {
+      throw new TypeError(
+        `replacements[${JSON.stringify(key)}] must be a string, got ${typeof value}`,
+      );
+    }
+    lookup.set(key, value);
+    keys.push(key);
+  }
+  if (keys.length === 0) return text;
+  keys.sort((a, b) => b.length - a.length);
+  const pattern = new RegExp(
+    keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"),
+    "g",
+  );
+  return text.replace(pattern, (match) => lookup.get(match) ?? match);
+}
+
 /**
  * Convert Arabic or mixed Arabic/Latin text into a URL-safe slug.
  *
@@ -305,6 +352,7 @@ export function arabicSlug(input: string, options: ArabicSlugOptions = {}): stri
     lowercase = true,
     maxLength,
     preserveArabic = false,
+    replacements,
   } = options;
 
   if (typeof separator !== "string") {
@@ -328,7 +376,12 @@ export function arabicSlug(input: string, options: ArabicSlugOptions = {}): stri
     throw new RangeError("maxLength must be a non-negative integer");
   }
 
-  let text = preserveArabic ? stripArabicMarks(input) : transliterateArabic(input);
+  const source =
+    replacements !== undefined ? applyReplacements(input, replacements) : input;
+
+  let text = preserveArabic
+    ? stripArabicMarks(source)
+    : transliterateArabic(source);
   text = text.replace(/&/g, preserveArabic ? " و " : " and ");
   text = text.replace(/['\u2018\u2019`\u00B4]/g, ""); // don't -> dont
   text = stripLatinAccents(text);

@@ -71,15 +71,17 @@ arabicSlug(input, {
   lowercase: true,     // lowercase Latin letters
   maxLength: 60,       // truncate at a word boundary when possible
   preserveArabic: false,
+  replacements: {},    // custom string map applied before transliteration
 });
 ```
 
-| Option           | Type      | Default | Description                                                                 |
-| ---------------- | --------- | ------- | --------------------------------------------------------------------------- |
-| `separator`      | `string`  | `"-"`   | Placed between words. Must not contain letters or digits.                   |
-| `lowercase`      | `boolean` | `true`  | Lowercase Latin letters (Arabic has no case).                               |
-| `maxLength`      | `number`  | —       | Maximum slug length. Prefers a word boundary, never ends with a separator.  |
-| `preserveArabic` | `boolean` | `false` | Keep Arabic letters instead of transliterating them.                        |
+| Option           | Type                     | Default | Description                                                                          |
+| ---------------- | ------------------------ | ------- | ------------------------------------------------------------------------------------ |
+| `separator`      | `string`                 | `"-"`   | Placed between words. Must not contain letters or digits.                            |
+| `lowercase`      | `boolean`                | `true`  | Lowercase Latin letters (Arabic has no case).                                        |
+| `maxLength`      | `number`                 | —       | Maximum slug length. Prefers a word boundary, never ends with a separator.           |
+| `preserveArabic` | `boolean`                | `false` | Keep Arabic letters instead of transliterating them.                                 |
+| `replacements`   | `Record<string, string>` | —       | Custom replacements applied before built-in rules, longest-key-first in one pass.    |
 
 ```ts
 arabicSlug("مرحبا بالعالم", { separator: "_" });
@@ -98,6 +100,19 @@ arabicSlug("مرحبا بالعالم!", { preserveArabic: true });
 With `preserveArabic`, diacritics and tatweel are still removed and
 Arabic-Indic digits are still converted, so the result is a clean,
 readable Arabic slug.
+
+```ts
+arabicSlug("مدرسة القاهرة ٢٠٢٦ & C++", {
+  replacements: { مدرسة: "school", "C++": "cpp", "&": "plus" },
+  preserveArabic: true,
+});
+// "school-القاهرة-2026-plus-cpp"
+```
+
+`replacements` runs **before** built-in transliteration and mark stripping
+(longest-key-first, single-pass), so it takes precedence over both
+default transliteration (including `&` → `"and"`/`"و"`) and `preserveArabic`
+while leaving unmatched Arabic text to follow `preserveArabic`.
 
 ## `transliterateArabic`
 

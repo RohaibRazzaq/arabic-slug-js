@@ -133,6 +133,54 @@ describe("arabicSlug: options", () => {
       "mrhba",
     );
   });
+
+  test("replacements handles single, multi-char, and regex-special keys", () => {
+    assert.equal(
+      arabicSlug("C++ & $100 Demo [v1]", {
+        replacements: { "C++": "cpp", $: "usd ", "[v1]": "v1" },
+      }),
+      "cpp-and-usd-100-demo-v1",
+    );
+    assert.equal(arabicSlug("مرحبا", { replacements: {} }), "mrhba");
+  });
+
+  test("replacements applies longest-key-first in a single pass", () => {
+    assert.equal(
+      arabicSlug("الشارع الكبير", {
+        replacements: { ال: "al-", الشارع: "street" },
+      }),
+      "street-al-kbyr",
+    );
+    assert.equal(
+      arabicSlug("foobar", {
+        replacements: { foo: "x", foobar: "y" },
+      }),
+      "y",
+    );
+    assert.equal(
+      arabicSlug("ab", {
+        replacements: { a: "ab", b: "z" },
+      }),
+      "abz",
+    );
+  });
+
+  test("replacements runs before preserveArabic and built-in & handling", () => {
+    assert.equal(
+      arabicSlug("مدرسة القاهرة & A", {
+        preserveArabic: true,
+        replacements: { مدرسة: "school", "&": "plus" },
+      }),
+      "school-القاهرة-plus-a",
+    );
+    assert.equal(
+      arabicSlug("مرحبًا بالعالم", {
+        preserveArabic: true,
+        replacements: { "مرحبًا": "hello" },
+      }),
+      "hello-بالعالم",
+    );
+  });
 });
 
 describe("arabicSlug: validation", () => {
@@ -148,6 +196,21 @@ describe("arabicSlug: validation", () => {
     assert.throws(() => arabicSlug("مرحبا", { lowercase: "yes" }), TypeError);
     assert.throws(() => arabicSlug("مرحبا", { maxLength: -1 }), RangeError);
     assert.throws(() => arabicSlug("مرحبا", { maxLength: 2.5 }), RangeError);
+    assert.throws(() => arabicSlug("مرحبا", { replacements: null }), TypeError);
+    assert.throws(() => arabicSlug("مرحبا", { replacements: [] }), TypeError);
+    assert.throws(() => arabicSlug("مرحبا", { replacements: "bad" }), TypeError);
+    assert.throws(
+      () => arabicSlug("مرحبا", { replacements: new Map([["a", "b"]]) }),
+      TypeError,
+    );
+    assert.throws(
+      () => arabicSlug("مرحبا", { replacements: { "": "empty" } }),
+      TypeError,
+    );
+    assert.throws(
+      () => arabicSlug("مرحبا", { replacements: { ok: 123 } }),
+      TypeError,
+    );
   });
 });
 
